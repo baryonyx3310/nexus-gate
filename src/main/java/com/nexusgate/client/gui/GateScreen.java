@@ -1,12 +1,18 @@
 package com.nexusgate.client.gui;
 
+import com.intra.lib.math.Ease;
+import com.intra.lib.gui.GlyphFactory;
+import com.intra.lib.gui.GuiDraw;
+import com.intra.lib.gui.RadialLayout;
+import com.intra.lib.gui.TechButton;
+
 import com.nexusgate.client.RenameScreen;
 import com.nexusgate.client.fx.DiveFx;
 import com.nexusgate.client.fx.GateSounds;
 import com.nexusgate.client.fx.RelocationTimeline;
 import com.nexusgate.client.fx.TeleportFxController;
-import com.nexusgate.client.render.ModShaders;
-import com.nexusgate.client.render.ShaderQuads;
+import com.intra.lib.render.IntraShaders;
+import com.intra.lib.render.ShaderQuads;
 import com.nexusgate.config.NexusClientConfig;
 import com.nexusgate.core.StationEntry;
 import com.nexusgate.net.OpenRenamePayload;
@@ -725,8 +731,8 @@ public class GateScreen extends Screen implements TeleportFxController.LocalList
                 tint = GuiDraw.lerpColor(0xFF000000 | CYAN, 0xFF000000 | dimensionColor(entries.get(selected).dimension()), 0.25f) & 0xFFFFFF;
             }
             GuiDraw.blockGlow(g, cx, cy, hubR * 1.05f, tint, 0.25f * intensity);
-            if (ModShaders.ready()) {
-                ShaderQuads.square(g, ModShaders.orb(), ShaderQuads.Blend.ALPHA, cx, cy, orbR / DiveFx.ORB_R,
+            if (IntraShaders.ready()) {
+                ShaderQuads.square(g, IntraShaders.orb(), ShaderQuads.Blend.ALPHA, cx, cy, orbR / DiveFx.ORB_R,
                         ShaderQuads.argb(Mth.clamp(intensity, 0f, 1f), tint));
             } else {
                 GuiDraw.pixelDisc(g, cx, cy, orbR, 0xFFFFFFFF, 0xFF000000 | tint, false);
@@ -1003,9 +1009,7 @@ public class GateScreen extends Screen implements TeleportFxController.LocalList
     // ---------------------------------------------------------------- helpers
 
     private static float easeOutBack(float t) {
-        float c1 = 1.70158f, c3 = c1 + 1f;
-        float u = t - 1f;
-        return 1f + c3 * u * u * u + c1 * u * u;
+        return Ease.easeOutBack(t);
     }
 
     static int dimensionColor(String id) {

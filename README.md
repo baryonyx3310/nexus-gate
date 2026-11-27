@@ -20,6 +20,8 @@ O Realocador é o equipamento que liga o usuário ao DTIR. Ele não leva ningué
 - **Estações públicas**: um admin (OP) marca a estação e ela aparece para todos os jogadores sem precisar sincronizar. Só admin consegue quebrar uma estação pública, e explosões não a destroem.
 - **Xaero's Minimap (opcional)**: cria um waypoint quando você sincroniza uma estação.
 
+**Requer a Intra Lib** (`intralib-1.0.0.jar`), a biblioteca gráfica/VFX dos mods Intra. Coloque os dois jars na pasta `mods`, no cliente e no servidor.
+
 ## Regras contra fuga
 
 | Regra | Padrão |
@@ -48,7 +50,7 @@ Todos os valores ficam em `config/nexusgate-server.toml` (ou `serverconfig/` den
 
 ## Compilar
 
-Requer o JDK 21.
+Requer o JDK 21 e a pasta `Intra Lib` em `Intra projects\Intra Lib` (ao lado de `Waystone Project`): o `settings.gradle` a inclui por composite build, então ela é compilada junto. O jar dela sai em `Intra Lib\build\libs\intralib-1.0.0.jar`.
 
 ```sh
 ./gradlew build          # jar em build/libs/nexusgate-1.0.0.jar

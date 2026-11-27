@@ -1,5 +1,10 @@
 package com.nexusgate.client.render;
 
+import com.intra.lib.math.Colors;
+import com.intra.lib.math.Ease;
+import com.intra.lib.render.IntraRenderTypes;
+import com.intra.lib.render.VoxelMesh;
+
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
@@ -103,11 +108,11 @@ public class StationRenderer implements BlockEntityRenderer<TeleportStationBlock
         TextureAtlasSprite white = sprite(WHITE);
         VertexConsumer solid = buffers.getBuffer(RenderType.entityCutoutNoCull(TextureAtlas.LOCATION_BLOCKS));
         int c = 0xFF000000 | rgb;
-        DrumMesh.box(solid, pose.last(), white, white, SIREN_X0, SIREN_Y0, SIREN_Z0, SIREN_X1, SIREN_Y1, SIREN_Z1, c, c,
-                net.minecraft.client.renderer.LightTexture.FULL_BRIGHT, DrumMesh.F_ALL);
+        VoxelMesh.box(solid, pose.last(), white, white, SIREN_X0, SIREN_Y0, SIREN_Z0, SIREN_X1, SIREN_Y1, SIREN_Z1, c, c,
+                net.minecraft.client.renderer.LightTexture.FULL_BRIGHT, VoxelMesh.F_ALL);
         if (on) {
             float g = 0.25f;
-            DrumMesh.glowBox(buffers.getBuffer(ModRenderTypes.EMISSIVE), pose.last(), SIREN_X0 - g, SIREN_Y0 - g, SIREN_Z0 - g,
+            VoxelMesh.glowBox(buffers.getBuffer(IntraRenderTypes.EMISSIVE), pose.last(), SIREN_X0 - g, SIREN_Y0 - g, SIREN_Z0 - g,
                     SIREN_X1 + g, SIREN_Y1 + g, SIREN_Z1 + g, argb(0.45f, RED));
         }
         pose.popPose();
@@ -189,14 +194,14 @@ public class StationRenderer implements BlockEntityRenderer<TeleportStationBlock
         VertexConsumer solid = buffers.getBuffer(RenderType.entityCutoutNoCull(TextureAtlas.LOCATION_BLOCKS));
 
         // ---- stator: stepped voxel ring integrated in the housing
-        DrumMesh.pixelRing(solid, last, frame, dark, STATOR_R0, STATOR_R1, STATOR_Z0, STATOR_Z1, 1f,
+        VoxelMesh.pixelRing(solid, last, frame, dark, STATOR_R0, STATOR_R1, STATOR_Z0, STATOR_Z1, 1f,
                 0xFF9AA0A8, 0xFF707680, light);
         // Ceramic clamps at the diagonals: 2x2 blocks standing proud of the ring.
         for (int i = 0; i < 4; i++) {
             pose.pushPose();
             pose.mulPose(Axis.ZP.rotation(STEP * (2 * i + 1)));
-            DrumMesh.box(solid, pose.last(), ceramic, ceramic, -1f, 5.6f, STATOR_Z0 - 0.5f, 1f, 7.6f, STATOR_Z0 + 1.5f,
-                    0xFFFFFFFF, 0xFFD0D0D0, light, DrumMesh.F_ALL & ~DrumMesh.F_BACK);
+            VoxelMesh.box(solid, pose.last(), ceramic, ceramic, -1f, 5.6f, STATOR_Z0 - 0.5f, 1f, 7.6f, STATOR_Z0 + 1.5f,
+                    0xFFFFFFFF, 0xFFD0D0D0, light, VoxelMesh.F_ALL & ~VoxelMesh.F_BACK);
             pose.popPose();
         }
 
@@ -204,15 +209,15 @@ public class StationRenderer implements BlockEntityRenderer<TeleportStationBlock
         pose.pushPose();
         pose.mulPose(Axis.ZP.rotation(-rotation));
         PoseStack.Pose rot = pose.last();
-        DrumMesh.pixelRing(solid, rot, metal, metal, HUB_R1, ROTOR_R, ROTOR_Z0, ROTOR_Z1, 1f, 0xFFB8BEC6, 0xFF9098A0, light);
+        VoxelMesh.pixelRing(solid, rot, metal, metal, HUB_R1, ROTOR_R, ROTOR_Z0, ROTOR_Z1, 1f, 0xFFB8BEC6, 0xFF9098A0, light);
         for (int i = 0; i < 8; i++) {
             pose.pushPose();
             pose.mulPose(Axis.ZP.rotation(STEP * (i + 0.5f)));
             PoseStack.Pose f = pose.last();
             // Flute (dark notch) on the rim between chambers and a ceramic index tab.
-            DrumMesh.box(solid, f, dark, dark, -0.5f, 5.0f, ROTOR_Z0 - 0.05f, 0.5f, 6.0f, ROTOR_Z0, 0xFF404448, 0xFF303438, light, DrumMesh.F_FRONT);
-            DrumMesh.box(solid, f, ceramic, ceramic, -0.5f, 4.5f, ROTOR_Z0 - 0.3f, 0.5f, 5.0f, ROTOR_Z0, 0xFFFFFFFF, 0xFFD0D0D0, light,
-                    DrumMesh.F_ALL & ~DrumMesh.F_BACK);
+            VoxelMesh.box(solid, f, dark, dark, -0.5f, 5.0f, ROTOR_Z0 - 0.05f, 0.5f, 6.0f, ROTOR_Z0, 0xFF404448, 0xFF303438, light, VoxelMesh.F_FRONT);
+            VoxelMesh.box(solid, f, ceramic, ceramic, -0.5f, 4.5f, ROTOR_Z0 - 0.3f, 0.5f, 5.0f, ROTOR_Z0, 0xFFFFFFFF, 0xFFD0D0D0, light,
+                    VoxelMesh.F_ALL & ~VoxelMesh.F_BACK);
             pose.popPose();
         }
         for (int i = 0; i < 8; i++) {
@@ -224,19 +229,19 @@ public class StationRenderer implements BlockEntityRenderer<TeleportStationBlock
         pose.popPose();
 
         // ---- hub, bore and iris housing (fixed): stepped collar around a dark bore
-        DrumMesh.pixelRing(solid, last, frame, dark, HUB_R0, HUB_R1, HUB_Z, BORE_Z, 0.5f, 0xFFB0B6BE, 0xFF505660, light);
-        DrumMesh.pixelRing(solid, last, dark, dark, -1f, HUB_R0, BORE_Z, BORE_Z + 0.5f, 0.5f, 0xFF202428, 0xFF202428, light);
+        VoxelMesh.pixelRing(solid, last, frame, dark, HUB_R0, HUB_R1, HUB_Z, BORE_Z, 0.5f, 0xFFB0B6BE, 0xFF505660, light);
+        VoxelMesh.pixelRing(solid, last, dark, dark, -1f, HUB_R0, BORE_Z, BORE_Z + 0.5f, 0.5f, 0xFF202428, 0xFF202428, light);
         for (int i = 0; i < 4; i++) {
             pose.pushPose();
             pose.mulPose(Axis.ZP.rotation(STEP * (2 * i + 1)));
-            DrumMesh.box(solid, pose.last(), ceramic, ceramic, -0.25f, 1.75f, HUB_Z - 0.3f, 0.25f, 2.25f, HUB_Z, 0xFFFFFFFF, 0xFFC0C0C0, light,
-                    DrumMesh.F_ALL & ~DrumMesh.F_BACK);
+            VoxelMesh.box(solid, pose.last(), ceramic, ceramic, -0.25f, 1.75f, HUB_Z - 0.3f, 0.25f, 2.25f, HUB_Z, 0xFFFFFFFF, 0xFFC0C0C0, light,
+                    VoxelMesh.F_ALL & ~VoxelMesh.F_BACK);
             pose.popPose();
         }
         irisPlates(pose, solid, metal, iris, light);
 
         // ---- emissive: stator LEDs, chamber lenses
-        VertexConsumer glow = buffers.getBuffer(ModRenderTypes.EMISSIVE);
+        VertexConsumer glow = buffers.getBuffer(IntraRenderTypes.EMISSIVE);
         for (int i = 0; i < 8; i++) {
             int c;
             if (charging) c = p >= (i + 1) / 8f ? 0xFF000000 | CYAN : 0xFF0A3A44;
@@ -244,7 +249,7 @@ public class StationRenderer implements BlockEntityRenderer<TeleportStationBlock
             else c = 0xFF0C3C46;
             pose.pushPose();
             pose.mulPose(Axis.ZP.rotation(STEP * i));
-            DrumMesh.glowRect(glow, pose.last(), -1f, 6.25f, 1f, 6.95f, STATOR_Z0 - 0.03f, c);
+            VoxelMesh.glowRect(glow, pose.last(), -1f, 6.25f, 1f, 6.95f, STATOR_Z0 - 0.03f, c);
             pose.popPose();
         }
         pose.pushPose();
@@ -258,28 +263,28 @@ public class StationRenderer implements BlockEntityRenderer<TeleportStationBlock
             pose.mulPose(Axis.ZP.rotation(STEP * i));
             PoseStack.Pose f = pose.last();
             // 2x2 lens: dim frame of light around a bright 1x1 core.
-            DrumMesh.glowRect(glow, f, -1f, CH_RING - 1f, 1f, CH_RING + 1f, ROTOR_Z0 - 0.02f, edge);
-            DrumMesh.glowRect(glow, f, -0.5f, CH_RING - 0.5f, 0.5f, CH_RING + 0.5f, ROTOR_Z0 - 0.04f, center);
+            VoxelMesh.glowRect(glow, f, -1f, CH_RING - 1f, 1f, CH_RING + 1f, ROTOR_Z0 - 0.02f, edge);
+            VoxelMesh.glowRect(glow, f, -0.5f, CH_RING - 0.5f, 0.5f, CH_RING + 0.5f, ROTOR_Z0 - 0.04f, center);
             pose.popPose();
         }
         pose.popPose();
         // Core light leaking through the iris: two stepped halos.
         float coreI = charging ? 0.6f + 0.4f * p : 0.35f + 0.1f * Mth.sin(seconds * 2.4f);
         coreI = Math.max(coreI, flash);
-        DrumMesh.glowPixelRing(glow, last, -1f, HUB_R0 * 1.6f, HUB_Z - 0.3f, 0.5f, argb(0.18f * coreI, CYAN));
-        DrumMesh.glowPixelRing(glow, last, -1f, HUB_R0 * 1.15f, HUB_Z - 0.32f, 0.5f, argb(0.22f * coreI, CYAN));
+        VoxelMesh.glowPixelRing(glow, last, -1f, HUB_R0 * 1.6f, HUB_Z - 0.3f, 0.5f, argb(0.18f * coreI, CYAN));
+        VoxelMesh.glowPixelRing(glow, last, -1f, HUB_R0 * 1.15f, HUB_Z - 0.32f, 0.5f, argb(0.22f * coreI, CYAN));
 
         // ---- core orb (pixelated plasma shader). Faces the drum front; the shader shades it as a voxel sphere.
-        VertexConsumer orb = buffers.getBuffer(ModRenderTypes.ORB);
-        DrumMesh.faceQuad(orb, last, 0, 0, ORB_R / 0.62f, ORB_Z, argb(Mth.clamp(coreI, 0f, 1f), flash > 0.3f ? 0xCFFBFF : CYAN));
+        VertexConsumer orb = buffers.getBuffer(IntraRenderTypes.ORB);
+        VoxelMesh.faceQuad(orb, last, 0, 0, ORB_R / 0.62f, ORB_Z, argb(Mth.clamp(coreI, 0f, 1f), flash > 0.3f ? 0xCFFBFF : CYAN));
 
         // ---- energy rings while charging (energy_field shader, octagonal segments)
         if (charging || flash > 0.05f) {
-            VertexConsumer field = buffers.getBuffer(ModRenderTypes.FIELD);
+            VertexConsumer field = buffers.getBuffer(IntraRenderTypes.FIELD);
             float e = charging ? 0.35f + 0.65f * p : flash;
             float spin = seconds * (1.5f + p * 8f);
-            DrumMesh.fieldRing(field, last, HUB_R1 + 0.5f, 0.5f, HUB_Z - 0.4f, spin, spin + Mth.TWO_PI * 0.75f, 24, argb(e, CYAN));
-            DrumMesh.fieldRing(field, last, STATOR_R1 + 0.4f, 0.6f, STATOR_Z0 - 0.5f, -spin * 0.6f, -spin * 0.6f + Mth.TWO_PI, 48,
+            VoxelMesh.fieldRing(field, last, HUB_R1 + 0.5f, 0.5f, HUB_Z - 0.4f, spin, spin + Mth.TWO_PI * 0.75f, 24, argb(e, CYAN));
+            VoxelMesh.fieldRing(field, last, STATOR_R1 + 0.4f, 0.6f, STATOR_Z0 - 0.5f, -spin * 0.6f, -spin * 0.6f + Mth.TWO_PI, 48,
                     argb(e * smooth(0.3f, 1f, p + flash), CYAN));
         }
         pose.popPose();
@@ -293,12 +298,12 @@ public class StationRenderer implements BlockEntityRenderer<TeleportStationBlock
         float x0 = -CH_HALF, x1 = CH_HALF, y0 = CH_RING - CH_HALF, y1 = CH_RING + CH_HALF;
         float zf = ROTOR_Z0 - CH_DEPTH, zb = ROTOR_Z0;
         int top = 0xFFD0D6DC, side = 0xFF8A929C;
-        int faces = DrumMesh.F_ALL & ~DrumMesh.F_BACK;
-        DrumMesh.box(vc, f, metal, metal, x0, y1 - 0.5f, zf, x1, y1, zb, top, side, light, faces);
-        DrumMesh.box(vc, f, metal, metal, x0, y0, zf, x1, y0 + 0.5f, zb, top, side, light, faces);
-        DrumMesh.box(vc, f, metal, metal, x0, y0 + 0.5f, zf, x0 + 0.5f, y1 - 0.5f, zb, top, side, light, faces);
-        DrumMesh.box(vc, f, metal, metal, x1 - 0.5f, y0 + 0.5f, zf, x1, y1 - 0.5f, zb, top, side, light, faces);
-        DrumMesh.box(vc, f, dark, dark, -1f, CH_RING - 1f, zb - 0.01f, 1f, CH_RING + 1f, zb, 0xFF30343A, 0xFF30343A, light, DrumMesh.F_FRONT);
+        int faces = VoxelMesh.F_ALL & ~VoxelMesh.F_BACK;
+        VoxelMesh.box(vc, f, metal, metal, x0, y1 - 0.5f, zf, x1, y1, zb, top, side, light, faces);
+        VoxelMesh.box(vc, f, metal, metal, x0, y0, zf, x1, y0 + 0.5f, zb, top, side, light, faces);
+        VoxelMesh.box(vc, f, metal, metal, x0, y0 + 0.5f, zf, x0 + 0.5f, y1 - 0.5f, zb, top, side, light, faces);
+        VoxelMesh.box(vc, f, metal, metal, x1 - 0.5f, y0 + 0.5f, zf, x1, y1 - 0.5f, zb, top, side, light, faces);
+        VoxelMesh.box(vc, f, dark, dark, -1f, CH_RING - 1f, zb - 0.01f, 1f, CH_RING + 1f, zb, 0xFF30343A, 0xFF30343A, light, VoxelMesh.F_FRONT);
     }
 
     /**
@@ -317,7 +322,7 @@ public class StationRenderer implements BlockEntityRenderer<TeleportStationBlock
             pose.mulPose(Axis.ZP.rotation(STEP * i + base));
             float z = HUB_Z + 0.05f + i * 0.012f;
             int c = i % 2 == 0 ? 0xFF8A929C : 0xFF747C86;
-            DrumMesh.box(vc, pose.last(), s, s, -half, rIn, z, half, rIn + len, z + 0.01f, c, c, light, DrumMesh.F_FRONT);
+            VoxelMesh.box(vc, pose.last(), s, s, -half, rIn, z, half, rIn + len, z + 0.01f, c, c, light, VoxelMesh.F_FRONT);
             pose.popPose();
         }
     }
@@ -334,20 +339,15 @@ public class StationRenderer implements BlockEntityRenderer<TeleportStationBlock
     }
 
     static float smooth(float e0, float e1, float x) {
-        float t = Mth.clamp((x - e0) / (e1 - e0), 0f, 1f);
-        return t * t * (3f - 2f * t);
+        return Ease.smooth(e0, e1, x);
     }
 
     static int argb(float a, int rgb) {
-        return (Math.round(Mth.clamp(a, 0f, 1f) * 255f) << 24) | (rgb & 0xFFFFFF);
+        return Colors.argb(a, rgb);
     }
 
     static int lerpColor(int c0, int c1, float t) {
-        t = Mth.clamp(t, 0f, 1f);
-        int r = (int) Mth.lerp(t, (c0 >> 16) & 255, (c1 >> 16) & 255);
-        int g = (int) Mth.lerp(t, (c0 >> 8) & 255, (c1 >> 8) & 255);
-        int b = (int) Mth.lerp(t, c0 & 255, c1 & 255);
-        return (r << 16) | (g << 8) | b;
+        return Colors.lerpRgb(c0, c1, t);
     }
 
     @Override

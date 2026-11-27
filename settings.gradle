@@ -7,3 +7,6 @@ pluginManagement {
 plugins {
     id 'org.gradle.toolchains.foojay-resolver-convention' version '1.0.0'
 }
+
+// Intra Lib (graphics/VFX engine) is developed side by side and substituted for com.intra.lib:intralib.
+includeBuild('../../../Intra Lib')

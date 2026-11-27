@@ -1,7 +1,12 @@
 package com.nexusgate.client.fx;
 
-import com.nexusgate.client.particle.NgParticles;
-import com.nexusgate.client.particle.SparkParticle;
+import com.intra.lib.fx.CollapseField;
+import com.intra.lib.fx.DissolveRenderer;
+import com.intra.lib.fx.DissolveSource;
+import com.intra.lib.fx.DissolveState;
+import com.intra.lib.fx.QuantumFx;
+import com.intra.lib.particle.IntraParticleSpawns;
+import com.intra.lib.particle.SparkParticle;
 import com.nexusgate.net.GateFxPayload;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
@@ -117,6 +122,23 @@ public final class TeleportFxController {
 
     private TeleportFxController() {}
 
+    /** Plugs the relocation sequence into Intra Lib: body dissolve source and the fragment palette and clock. */
+    public static void initVisuals() {
+        QuantumFx.configure(CYAN, 0xCFFBFF, 0x9E6BFF, TeleportFxController::ticks);
+        DissolveRenderer.addSource(new DissolveSource() {
+            @Override
+            public DissolveState state(int entityId, float partialTick) {
+                RelocationTimeline.Body b = body(entityId, partialTick);
+                return b.active() ? new DissolveState(b.instability(), b.conversion()) : DissolveState.NONE;
+            }
+
+            @Override
+            public Vec3 focal(int entityId, float partialTick) {
+                return TeleportFxController.focal(entityId, partialTick);
+            }
+        });
+    }
+
     public static void setListener(@Nullable LocalListener l) {
         listener = l;
     }
@@ -176,7 +198,7 @@ public final class TeleportFxController {
 
     /**
      * How a body looks right now: phase-A instability, compression toward the focal point and how far that point
-     * has travelled along the beam. Used only to draw the body (see {@code MatterDissolveRenderer}); the entity
+     * has travelled along the beam. Used only to draw the body (see {@code DissolveRenderer}); the entity
      * itself is never touched.
      */
     public static RelocationTimeline.Body body(int entityId, float partial) {
@@ -247,7 +269,7 @@ public final class TeleportFxController {
                 CHARGES.put(p.entityId(), c);
                 REMATERIALIZING.remove(p.entityId());
                 IN_TRANSIT.remove(p.entityId());
-                com.nexusgate.client.render.MatterDissolveRenderer.forget(p.entityId());
+                com.intra.lib.fx.DissolveRenderer.forget(p.entityId());
                 RECEPTIONS.removeIf(r -> r.entityId == p.entityId());
                 if (local) {
                     DiveFx.reset();
@@ -258,7 +280,7 @@ public final class TeleportFxController {
                 Charge c = CHARGES.remove(p.entityId());
                 BURSTS.add(new Burst(BurstKind.CANCEL, c != null ? c.position(0) : p.pos(), p.station(), ticks));
                 float was = c != null ? RelocationTimeline.dissolve(c.progress(0)) : 0f;
-                com.nexusgate.client.render.MatterDissolveRenderer.forget(p.entityId());
+                com.intra.lib.fx.DissolveRenderer.forget(p.entityId());
                 if (was > 0f) REMATERIALIZING.put(p.entityId(), new Rematerialize(was, ticks));
                 cancelSparks(p.pos());
                 if (local) {
@@ -274,7 +296,7 @@ public final class TeleportFxController {
             case GateFxPayload.PHASE_DEPART -> {
                 CHARGES.remove(p.entityId());
                 IN_TRANSIT.put(p.entityId(), ticks);
-                com.nexusgate.client.render.MatterDissolveRenderer.forget(p.entityId());
+                com.intra.lib.fx.DissolveRenderer.forget(p.entityId());
                 BURSTS.add(new Burst(BurstKind.DEPART, p.pos(), p.station(), ticks));
                 uplinkRelease(p.station());
                 if (local) {
@@ -340,7 +362,7 @@ public final class TeleportFxController {
      * sampled one, else a point of the body shape collapsed by the same field.
      */
     private static Vec3 fromBody(int entityId, Vec3 feet, Vec3 focal, float compression) {
-        var samples = com.nexusgate.client.render.MatterDissolveRenderer.samples(entityId);
+        var samples = com.intra.lib.fx.DissolveRenderer.samples(entityId);
         if (!samples.isEmpty()) return samples.get(RANDOM.nextInt(samples.size()));
         Vec3 p = bodyPoint(feet, RANDOM.nextFloat());
         float[] out = new float[3];
@@ -413,7 +435,7 @@ public final class TeleportFxController {
         for (int i = 0; i < 36; i++) {
             QuantumFx.stream(crown, crown.add(0, 18 + RANDOM.nextInt(22), 0), 1.0f + RANDOM.nextFloat() * 0.9f, 0.07f);
         }
-        NgParticles.ring(crown.x, crown.y, crown.z, 1.4f);
+        IntraParticleSpawns.ring(crown.x, crown.y, crown.z, 1.4f);
     }
 
     private static void receptionParticles(Reception r) {
@@ -450,7 +472,7 @@ public final class TeleportFxController {
     private static void cancelSparks(Vec3 pos) {
         for (int i = 0; i < 20; i++) {
             double a = RANDOM.nextDouble() * Math.PI * 2;
-            SparkParticle s = NgParticles.spark(pos.x, pos.y + 1.0, pos.z, Math.cos(a) * 0.25, RANDOM.nextDouble() * 0.2, Math.sin(a) * 0.25);
+            SparkParticle s = IntraParticleSpawns.spark(pos.x, pos.y + 1.0, pos.z, Math.cos(a) * 0.25, RANDOM.nextDouble() * 0.2, Math.sin(a) * 0.25);
             if (s != null) s.colors(0xFFFFFF, RED);
         }
     }
@@ -459,7 +481,7 @@ public final class TeleportFxController {
     public static void idleStation(BlockPos lower, RandomSource random) {
         double x = lower.getX() + 0.5 + (random.nextDouble() - 0.5) * 0.5;
         double z = lower.getZ() + 0.5 + (random.nextDouble() - 0.5) * 0.5;
-        var m = NgParticles.mote(x, lower.getY() + 0.2, z, 0, 0.012 + random.nextDouble() * 0.01, 0);
+        var m = IntraParticleSpawns.mote(x, lower.getY() + 0.2, z, 0, 0.012 + random.nextDouble() * 0.01, 0);
         if (m != null) m.life(40).alpha(0.45f);
     }
 }

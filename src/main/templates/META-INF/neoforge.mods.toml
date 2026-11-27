@@ -88,6 +88,14 @@ ${mod_description}
     side="BOTH"
 
 [[dependencies.${mod_id}]]
+    modId="intralib"
+    type="required"
+    reason="Graphics and VFX engine (shaders, particles, GUI primitives)"
+    versionRange="${intralib_version_range}"
+    ordering="AFTER"
+    side="BOTH"
+
+[[dependencies.${mod_id}]]
     modId="xaerominimap"
     type="optional"
     reason="Adds a minimap waypoint when a station is activated"

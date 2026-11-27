@@ -126,6 +126,9 @@ configurations {
 }
 
 dependencies {
+    // Intra Lib: shared shaders, render types, particles and GUI primitives (separate mod jar, required at runtime).
+    implementation "com.intra.lib:intralib:${intralib_version}"
+
     testImplementation 'org.junit.jupiter:junit-jupiter:5.10.2'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
     // Example optional mod dependency with JEI
@@ -165,6 +168,7 @@ var generateModMetadata = tasks.register("generateModMetadata", ProcessResources
             mod_version            : mod_version,
             mod_authors            : mod_authors,
             mod_description        : mod_description,
+            intralib_version_range : intralib_version_range,
     ]
     inputs.properties replaceProperties
     expand replaceProperties

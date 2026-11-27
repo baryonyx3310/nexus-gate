@@ -1,7 +1,6 @@
 package com.nexusgate.client.fx;
 
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.resources.sounds.SimpleSoundInstance;
+import com.intra.lib.sound.UiSound;
 import net.minecraft.core.Holder;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
@@ -11,11 +10,11 @@ public final class GateSounds {
     private GateSounds() {}
 
     private static void play(SoundEvent sound, float pitch, float volume) {
-        Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(sound, pitch, volume));
+        UiSound.play(sound, pitch, volume);
     }
 
     private static void play(Holder<SoundEvent> sound, float pitch, float volume) {
-        play(sound.value(), pitch, volume);
+        UiSound.play(sound, pitch, volume);
     }
 
     public static void boot() {

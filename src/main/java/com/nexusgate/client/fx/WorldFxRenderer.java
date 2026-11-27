@@ -1,9 +1,15 @@
 package com.nexusgate.client.fx;
 
+import com.intra.lib.math.Colors;
+import com.intra.lib.math.Ease;
+import com.intra.lib.fx.CollapseField;
+import com.intra.lib.fx.QuantumFx;
+
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import com.nexusgate.client.render.LensRenderer;
-import com.nexusgate.client.render.ModRenderTypes;
+import com.intra.lib.render.LensRenderer;
+import com.intra.lib.render.IntraRenderTypes;
+import static com.intra.lib.render.RibbonGeometry.*;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
@@ -48,7 +54,7 @@ public final class WorldFxRenderer {
         collectLenses(mc, cam, partial);
         LensRenderer.flush(m, right, up);
 
-        VertexConsumer field = buffers.getBuffer(ModRenderTypes.FIELD);
+        VertexConsumer field = buffers.getBuffer(IntraRenderTypes.FIELD);
         // Origin: core → traveller connection, then the crown fires the orbital uplink.
         for (TeleportFxController.Charge c : TeleportFxController.charges()) {
             float t = c.progress(partial);
@@ -104,10 +110,10 @@ public final class WorldFxRenderer {
                 beam(field, m, cam, core, core.lerp(focal, rr), 0.14f - 0.08f * built, argb(rebuild, CYAN), seconds);
             }
         }
-        buffers.endBatch(ModRenderTypes.FIELD);
+        buffers.endBatch(IntraRenderTypes.FIELD);
 
         // Spatial distortion: the core folds space as matter is sent off, and again as it is received.
-        VertexConsumer rift = buffers.getBuffer(ModRenderTypes.RIFT);
+        VertexConsumer rift = buffers.getBuffer(IntraRenderTypes.RIFT);
         for (TeleportFxController.Burst b : TeleportFxController.bursts()) {
             float age = b.age(partial);
             if (age > 1f || b.kind() != TeleportFxController.BurstKind.DEPART) continue;
@@ -119,12 +125,12 @@ public final class WorldFxRenderer {
             float k = smooth(6f, 12f, a) * (1f - smooth(16f, 26f, a));
             if (k > 0f) billboard(rift, m, TeleportFxController.core(r.station()), right, up, 0.8f * k, argb(k, CYAN));
         }
-        buffers.endBatch(ModRenderTypes.RIFT);
+        buffers.endBatch(IntraRenderTypes.RIFT);
 
         // Quantum fluctuations, over everything else.
         if (QuantumFx.any()) {
-            QuantumFx.render(buffers.getBuffer(ModRenderTypes.FRAGMENT), m, partial);
-            buffers.endBatch(ModRenderTypes.FRAGMENT);
+            QuantumFx.render(buffers.getBuffer(IntraRenderTypes.FRAGMENT), m, partial);
+            buffers.endBatch(IntraRenderTypes.FRAGMENT);
         }
         pose.popPose();
     }
@@ -185,12 +191,6 @@ public final class WorldFxRenderer {
         }
     }
 
-    /** Moves a lens centre toward the camera so it sits in front of the body it bends. */
-    private static Vec3 towardCamera(Vec3 p, Vec3 cam, double by) {
-        Vec3 d = cam.subtract(p);
-        double len = d.length();
-        return len < 1e-3 ? p : p.add(d.scale(Math.min(by, len * 0.5) / len));
-    }
 
     /** The crown lights up and the orbital beam climbs from it toward the sky. */
     private static void uplink(VertexConsumer vc, Matrix4f m, Vec3 crown, float k, float seconds, int rgb) {
@@ -201,91 +201,12 @@ public final class WorldFxRenderer {
         columnFade(vc, m, crown, 0.06f + 0.1f * k, TeleportFxController.SKY_HEIGHT * smooth(0f, 0.6f, k), argb(k, rgb), argb(0f, rgb));
     }
 
-    /** Horizontal ribbon arc (u along, v across). */
-    private static void arc(VertexConsumer vc, Matrix4f m, Vec3 c, float r, float w, float a0, float a1, int argb, int seg) {
-        // Straight segments, eight per full turn: octagonal rings built like blocks.
-        seg = Math.max(1, Math.round(8f * (a1 - a0) / Mth.TWO_PI));
-        float r0 = r - w * 0.5f, r1 = r + w * 0.5f;
-        float len = (a1 - a0) * r * 2f;
-        for (int i = 0; i < seg; i++) {
-            float t0 = a0 + (a1 - a0) * i / seg, t1 = a0 + (a1 - a0) * (i + 1) / seg;
-            float u0 = len * i / seg, u1 = len * (i + 1) / seg;
-            float c0 = Mth.cos(t0), s0 = Mth.sin(t0), c1 = Mth.cos(t1), s1 = Mth.sin(t1);
-            vc.addVertex(m, (float) c.x + c0 * r0, (float) c.y, (float) c.z + s0 * r0).setUv(u0, 0).setColor(argb);
-            vc.addVertex(m, (float) c.x + c0 * r1, (float) c.y, (float) c.z + s0 * r1).setUv(u0, 1).setColor(argb);
-            vc.addVertex(m, (float) c.x + c1 * r1, (float) c.y, (float) c.z + s1 * r1).setUv(u1, 1).setColor(argb);
-            vc.addVertex(m, (float) c.x + c1 * r0, (float) c.y, (float) c.z + s1 * r0).setUv(u1, 0).setColor(argb);
-        }
-    }
-
-    private static void flatRing(VertexConsumer vc, Matrix4f m, Vec3 c, float r, float w, int argb, float spin, int seg) {
-        arc(vc, m, c, r, w, spin, spin + Mth.TWO_PI, argb, seg);
-    }
-
-    /** Tall square column whose colour fades from the base to the top (the orbital beam). */
-    private static void columnFade(VertexConsumer vc, Matrix4f m, Vec3 base, float r, float h, int bottom, int top) {
-        if (h <= 0.01f) return;
-        for (int i = 0; i < 4; i++) {
-            float t0 = Mth.TWO_PI * (i + 0.5f) / 4, t1 = Mth.TWO_PI * (i + 1.5f) / 4;
-            float x0 = (float) base.x + Mth.cos(t0) * r, z0 = (float) base.z + Mth.sin(t0) * r;
-            float x1 = (float) base.x + Mth.cos(t1) * r, z1 = (float) base.z + Mth.sin(t1) * r;
-            float y0 = (float) base.y, y1 = y0 + h;
-            // u runs up the column (one unit per block), so the shader's flow rises toward the sky.
-            vc.addVertex(m, x0, y0, z0).setUv(0, 0).setColor(bottom);
-            vc.addVertex(m, x1, y0, z1).setUv(0, 1).setColor(bottom);
-            vc.addVertex(m, x1, y1, z1).setUv(h, 1).setColor(top);
-            vc.addVertex(m, x0, y1, z0).setUv(h, 0).setColor(top);
-        }
-    }
-
-    /** Camera-facing ribbon between two points with a slight live wobble. */
-    private static void beam(VertexConsumer vc, Matrix4f m, Vec3 cam, Vec3 a, Vec3 b, float width, int argb, float seconds) {
-        int seg = 10;
-        Vec3 dir = b.subtract(a);
-        double len = dir.length();
-        if (len < 1.0e-3) return;
-        Vec3 n = dir.normalize();
-        Vec3 prev = a;
-        Vec3 prevSide = side(cam, a, n, width);
-        for (int i = 1; i <= seg; i++) {
-            float t = (float) i / seg;
-            float wob = Mth.sin(seconds * 9f + t * 7f) * 0.06f * Mth.sin(t * Mth.PI);
-            wob = Math.round(wob * 16f) / 16f; // wobble in whole block-pixels
-            Vec3 p = a.add(dir.scale(t)).add(0, wob, 0);
-            Vec3 s = side(cam, p, n, width);
-            float u0 = (float) (len * (i - 1) / seg) * 2f, u1 = (float) (len * i / seg) * 2f;
-            vc.addVertex(m, (float) (prev.x - prevSide.x), (float) (prev.y - prevSide.y), (float) (prev.z - prevSide.z)).setUv(u0, 0).setColor(argb);
-            vc.addVertex(m, (float) (prev.x + prevSide.x), (float) (prev.y + prevSide.y), (float) (prev.z + prevSide.z)).setUv(u0, 1).setColor(argb);
-            vc.addVertex(m, (float) (p.x + s.x), (float) (p.y + s.y), (float) (p.z + s.z)).setUv(u1, 1).setColor(argb);
-            vc.addVertex(m, (float) (p.x - s.x), (float) (p.y - s.y), (float) (p.z - s.z)).setUv(u1, 0).setColor(argb);
-            prev = p;
-            prevSide = s;
-        }
-    }
-
-    private static Vec3 side(Vec3 cam, Vec3 p, Vec3 n, float width) {
-        Vec3 toCam = cam.subtract(p);
-        Vec3 s = n.cross(toCam);
-        double l = s.length();
-        return l < 1.0e-5 ? new Vec3(width * 0.5, 0, 0) : s.scale(width * 0.5 / l);
-    }
-
-    private static void billboard(VertexConsumer vc, Matrix4f m, Vec3 c, Vector3f right, Vector3f up, float size, int argb) {
-        float x = (float) c.x, y = (float) c.y, z = (float) c.z;
-        float rx = right.x * size, ry = right.y * size, rz = right.z * size;
-        float ux = up.x * size, uy = up.y * size, uz = up.z * size;
-        vc.addVertex(m, x - rx - ux, y - ry - uy, z - rz - uz).setUv(0, 1).setColor(argb);
-        vc.addVertex(m, x + rx - ux, y + ry - uy, z + rz - uz).setUv(1, 1).setColor(argb);
-        vc.addVertex(m, x + rx + ux, y + ry + uy, z + rz + uz).setUv(1, 0).setColor(argb);
-        vc.addVertex(m, x - rx + ux, y - ry + uy, z - rz + uz).setUv(0, 0).setColor(argb);
-    }
 
     private static float smooth(float e0, float e1, float x) {
-        float t = Mth.clamp((x - e0) / (e1 - e0), 0f, 1f);
-        return t * t * (3f - 2f * t);
+        return Ease.smooth(e0, e1, x);
     }
 
     private static int argb(float a, int rgb) {
-        return (Math.round(Mth.clamp(a, 0f, 1f) * 255f) << 24) | (rgb & 0xFFFFFF);
+        return Colors.argb(a, rgb);
     }
 }

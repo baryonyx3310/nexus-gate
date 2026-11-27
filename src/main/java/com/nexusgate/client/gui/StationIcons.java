@@ -1,5 +1,7 @@
 package com.nexusgate.client.gui;
 
+import com.intra.lib.gui.BitmapIcon;
+
 import net.minecraft.client.gui.GuiGraphics;
 
 /**
@@ -153,24 +155,6 @@ public final class StationIcons {
      * {@code glow} (may be 0) is drawn first as a soft one-cell halo around every lit pixel.
      */
     public static void draw(GuiGraphics g, float x, float y, float size, int icon, int solid, int glow) {
-        String[] rows = ART[clamp(icon)];
-        float cell = Math.max(GuiDraw.unit(), Math.round(size / N));
-        float x0 = Math.round(x - cell * N * 0.5f), y0 = Math.round(y - cell * N * 0.5f);
-        if ((glow >>> 24) != 0) {
-            for (int j = 0; j < N; j++) {
-                for (int i = 0; i < N; i++) {
-                    if (rows[j].charAt(i) != '#') continue;
-                    float px = x0 + i * cell, py = y0 + j * cell;
-                    GuiDraw.rect(g, px - cell * 0.5f, py - cell * 0.5f, px + cell * 1.5f, py + cell * 1.5f, glow, glow);
-                }
-            }
-        }
-        for (int j = 0; j < N; j++) {
-            for (int i = 0; i < N; i++) {
-                if (rows[j].charAt(i) != '#') continue;
-                float px = x0 + i * cell, py = y0 + j * cell;
-                GuiDraw.rect(g, px, py, px + cell, py + cell, solid, solid);
-            }
-        }
+        BitmapIcon.draw(g, x, y, size, ART[clamp(icon)], solid, glow);
     }
 }

@@ -1,7 +1,7 @@
 package com.nexusgate.client.fx;
 
 import com.nexusgate.client.gui.GateScreen;
-import com.nexusgate.client.gui.GuiDraw;
+import com.intra.lib.gui.GuiDraw;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;

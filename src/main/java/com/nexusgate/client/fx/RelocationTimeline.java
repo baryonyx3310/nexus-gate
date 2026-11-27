@@ -1,5 +1,9 @@
 package com.nexusgate.client.fx;
 
+import com.intra.lib.math.Ease;
+import com.intra.lib.fx.CollapseField;
+import com.intra.lib.fx.DissolveState;
+
 /**
  * Pure timing of the relocation sequence (no Minecraft types, unit-tested).
  * <p>
@@ -178,32 +182,30 @@ public final class RelocationTimeline {
         }
     }
 
-    /** Alpha values below this byte mean "instability only"; above it, conversion. */
-    public static final int CONVERSION_BASE = 38;
+    /** Alpha values below this byte mean "instability only"; above it, conversion (Intra Lib contract). */
+    public static final int CONVERSION_BASE = DissolveState.CONVERSION_BASE;
 
     /**
      * Packs the body state into the vertex alpha read by the matter dissolve shader:
-     * 0..37 = phase-A instability (body intact), 38..255 = conversion 0..1.
+     * 0..37 = phase-A instability (body intact), 38..255 = conversion 0..1. See {@link DissolveState#encode}.
      */
     public static int encodeBody(float instability, float conversion) {
-        if (conversion > 0f) return CONVERSION_BASE + Math.round(clamp01(conversion) * (255 - CONVERSION_BASE));
-        return Math.round(clamp01(instability) * (CONVERSION_BASE - 1));
+        return DissolveState.encode(instability, conversion);
     }
 
     // ------------------------------------------------------------------ helpers
 
     static float clamp01(float v) {
-        return v < 0f ? 0f : Math.min(v, 1f);
+        return Ease.clamp01(v);
     }
 
     /** Linear 0..1 between e0 and e1. */
     static float ramp(float e0, float e1, float x) {
-        return clamp01((x - e0) / (e1 - e0));
+        return Ease.ramp(e0, e1, x);
     }
 
     /** Smoothstep between e0 and e1. */
     static float smooth(float e0, float e1, float x) {
-        float t = ramp(e0, e1, x);
-        return t * t * (3f - 2f * t);
+        return Ease.smooth(e0, e1, x);
     }
 }

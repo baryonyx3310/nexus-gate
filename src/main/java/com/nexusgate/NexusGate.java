@@ -12,7 +12,6 @@ import com.nexusgate.registry.ModBlocks;
 import com.nexusgate.registry.ModComponents;
 import com.nexusgate.registry.ModCreativeTab;
 import com.nexusgate.registry.ModItems;
-import com.nexusgate.registry.ModParticles;
 import com.nexusgate.teleport.ChargeManager;
 import com.nexusgate.teleport.CombatEvents;
 import net.neoforged.bus.api.EventPriority;
@@ -36,7 +35,6 @@ public final class NexusGate {
         ModComponents.REGISTER.register(modBus);
         ModCreativeTab.REGISTER.register(modBus);
         ModAttachments.REGISTER.register(modBus);
-        ModParticles.REGISTER.register(modBus);
         container.registerConfig(ModConfig.Type.SERVER, NexusConfig.SPEC);
         container.registerConfig(ModConfig.Type.CLIENT, NexusClientConfig.SPEC);
         modBus.addListener(Payloads::register);

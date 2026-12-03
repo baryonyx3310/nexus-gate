@@ -36,7 +36,7 @@ public class RenameScreen extends Screen {
         nameBox.setTextColor(Terminal.CYAN_BRIGHT);
         addRenderableWidget(nameBox);
         setInitialFocus(nameBox);
-        addRenderableWidget(new com.nexusgate.client.gui.TechButton(left + PANEL_W / 2 - 50, top + PANEL_H - 28, 100, 18,
+        addRenderableWidget(new com.intra.lib.gui.TechButton(left + PANEL_W / 2 - 50, top + PANEL_H - 28, 100, 18,
                 Component.translatable("screen.nexusgate.confirm"), 0x33F0FF, b -> confirm()));
     }
 

@@ -4,8 +4,6 @@ import com.nexusgate.NexusGate;
 import com.nexusgate.client.fx.HudFxLayer;
 import com.nexusgate.client.fx.TeleportFxController;
 import com.nexusgate.client.fx.WorldFxRenderer;
-import com.nexusgate.client.particle.NgParticles;
-import com.nexusgate.client.render.ModShaders;
 import com.nexusgate.client.render.StationItemRenderer;
 import com.nexusgate.client.render.StationRenderer;
 import com.nexusgate.registry.ModBlockEntities;
@@ -25,12 +23,12 @@ public final class ClientSetup {
     private ClientSetup() {}
 
     public static void init(IEventBus modBus) {
-        modBus.addListener(ModShaders::register);
-        modBus.addListener(NgParticles::register);
         modBus.addListener(ClientSetup::renderers);
         modBus.addListener(ClientSetup::guiLayers);
         modBus.addListener(ClientSetup::extensions);
         NeoForge.EVENT_BUS.addListener(WorldFxRenderer::onRenderLevel);
+        // Shaders, particle providers and the body dissolve hook are registered by Intra Lib itself.
+        TeleportFxController.initVisuals();
         NeoForge.EVENT_BUS.addListener((ClientTickEvent.Post e) -> TeleportFxController.tick());
     }
 

@@ -1,8 +1,10 @@
-# Nexus Gate — Arquitetura
+# Realocador Material Intra-Rede (RMIR) — Arquitetura
 
 Mapa técnico do código. Para o que o mod faz do ponto de vista do jogador, veja o [README](README.md). Para o porquê das decisões, veja o [design](docs/superpowers/specs/2026-11-21-nexus-gate-design.md).
 
+- **Nome:** o jogador vê "Realocador Material Intra-Rede (RMIR)". Os ids internos continuam `nexusgate`, `teleport_station` e o pacote `com.nexusgate`, para não quebrar mundos salvos.
 - **Plataforma:** Minecraft 1.21.1, NeoForge, Java 21.
+- **Dependência obrigatória:** [Intra Lib](../../../Intra%20Lib/README.md) (`intralib`, pacote `com.intra.lib`), o motor gráfico/VFX compartilhado: shaders, render types, lente, dissolução, fragmentos quânticos, partículas e primitivas de GUI. No desenvolvimento ela entra por composite build (`settings.gradle` → `includeBuild('../../../Intra Lib')`); para jogar, instale os dois jars.
 - **Mod id:** `nexusgate`. Pacote raiz: `com.nexusgate`.
 - **Princípio central:** o servidor decide tudo. O cliente só desenha. Toda regra (distância, combate, XP, permissão) é checada de novo no servidor, mesmo que a tela já a mostre.
 
@@ -16,14 +18,13 @@ Mapa técnico do código. Para o que o mod faz do ponto de vista do jogador, vej
 | `teleport` | servidor | Orquestração: ciclo de vida das estações, sessões de carga, execução do teleporte, bloqueio de combate e envio de eventos visuais. |
 | `block`, `item` | ambos | O bloco de 2 de altura, o block entity e o Localizador. |
 | `net` | ambos | Payloads de rede e o registro deles. |
-| `registry` | ambos | `DeferredRegister`s: blocos, itens, block entity, componentes, attachments, partículas, aba criativa. |
+| `registry` | ambos | `DeferredRegister`s: blocos, itens, block entity, componentes, attachments, aba criativa. (As partículas são registradas pela Intra Lib.) |
 | `config` | ambos | `NexusConfig` (servidor) e `NexusClientConfig` (cliente). |
 | `command` | servidor | `/nexusgate public true\|false`. |
 | `client` | cliente | Ligação do cliente, handlers de payload, tela de nome, integração com o Xaero. |
-| `client/gui` | cliente | O terminal radial (tambor de revólver) e o desenho vetorial dele. |
+| `client/gui` | cliente | O terminal radial (tambor de revólver), os ícones das estações e o botão de ícone. O desenho vetorial vem da Intra Lib. |
 | `client/fx` | cliente | O cérebro dos efeitos visuais, o mergulho no núcleo, o HUD, os efeitos no mundo e os sons de interface. |
-| `client/render` | cliente | Renderer animado da estação (tambor, íris, núcleo), shaders próprios e render types. |
-| `client/particle` | cliente | Partículas próprias: faísca, mote, estilhaço, anel de choque. |
+| `client/render` | cliente | Renderer animado da estação (tambor, íris, núcleo). Shaders e render types vêm da Intra Lib. |
 
 O código cliente só é carregado no cliente. `NexusGate` chama `ClientSetup.init` apenas quando `FMLEnvironment.dist.isClient()`. Os handlers de payload que vão para o cliente são lambdas que chamam `ClientPayloadHandlers`, então o servidor dedicado nunca carrega essas classes.
 
@@ -87,36 +88,50 @@ ServerTickEvent → ChargeManager.onServerTick (cada sessão)
 
 ## Cliente e visual
 
-Tudo de visual parte de **`TeleportFxController`**. Ele recebe os `GateFxPayload`, acompanha as cargas visíveis, solta partículas e expõe o progresso para quatro consumidores:
+Tudo de visual parte de **`TeleportFxController`**. Ele recebe os `GateFxPayload`, acompanha as cargas e as recepções visíveis, solta as partículas e expõe o progresso para cinco consumidores. O tempo de cada etapa vem de **`RelocationTimeline`**, que só tem funções puras e tem teste.
 
-- **`StationRenderer`** (block entity renderer) é a máquina em voxels. Tem o tambor de 8 câmaras dentro do anel do estator, a íris de 8 lâminas, o núcleo de plasma, a sirene da antena e o nome na coroa. Parado, o tambor avança 45° a cada poucos segundos. Carregando, dá duas voltas, acende as lentes em cascata e abre a íris em passos. A geometria vem de `DrumMesh`, com círculos "escadinha" no grid de pixels do modelo. `StationItemRenderer` reaproveita o mesmo desenho para o item.
-- **`WorldFxRenderer`** desenha no mundo: anéis holográficos em volta do viajante, o feixe saindo do núcleo, a coluna de luz e as explosões de fenda.
+A sequência de realocação usa só os eventos que o servidor já mandava:
+- `START` traz a duração da carga, e cada etapa é uma fração dela: conexão (0–25%), desmaterialização (25–80%) e uplink orbital (80–100%);
+- `DEPART` marca o teleporte de verdade e o clarão do feixe orbital;
+- `ARRIVE` começa a recepção: feixe do céu, núcleo, reconstrução (50 ticks).
+
+O servidor não sabe que essa animação existe.
+
+
+### O que fica no mod e o que vem da Intra Lib
+
+O mod guarda só a coreografia e o conteúdo do RMIR. O motor gráfico vive na Intra Lib (`Intra projects\Intra Lib`), que se registra sozinha: shaders (`RegisterShadersEvent`), provedores de partícula e o gancho `RenderPlayerEvent.Pre` da dissolução. `ClientSetup` só registra o que é do mod e chama `TeleportFxController.initVisuals()`, que liga a sequência à lib (fonte de corpos em dissolução + paleta e relógio dos fragmentos).
+
+No mod:
+
+- **`StationRenderer`** (block entity renderer) é a máquina em voxels. Tem o tambor de 8 câmaras dentro do anel do estator, a íris de 8 lâminas, o núcleo de plasma, a sirene da antena e o nome na coroa. Parado, o tambor avança 45° a cada poucos segundos. Carregando, dá duas voltas, acende as lentes em cascata e abre a íris em passos. A geometria vem de `VoxelMesh` (lib), com círculos "escadinha" no grid de pixels do modelo. `StationItemRenderer` reaproveita o mesmo desenho para o item.
+- **`WorldFxRenderer`** compõe a cena no mundo: o feixe de conexão do núcleo até o jogador, a coroa acesa e o feixe orbital, o feixe que desce do céu no destino, o feixe de reconstrução e as fendas nos núcleos. Junta as lentes da cena e chama `LensRenderer.flush` antes da energia. A geometria (arcos, colunas, feixes, billboards) é `RibbonGeometry` da lib.
+- **`TeleportFxController`** registra um `DissolveSource` na lib: para cada jogador, diz o estado (instabilidade, conversão) e o ponto focal tirados de `RelocationTimeline`.
+- **`DiveFx`** é o "mergulho no núcleo", dividido entre a tela e o HUD para a passagem entre os dois não ter corte. Guarda a máquina de estados (túnel, saída, aborto) e desenha com `TunnelFx` da lib.
 - **`HudFxLayer`** desenha o medidor radial de carga em volta da mira e a sequência de tela cheia (mergulho → túnel → saída).
 - **`GateScreen`** é o terminal radial. Ele implementa `TeleportFxController.LocalListener` para seguir a carga do próprio jogador.
+- **`StationIcons`** tem os 12 ícones em pixel art 9×9 (desenhados com `BitmapIcon`). A ordem é salva por estação, então ícone novo só pode entrar no fim da lista.
+- `IconButton` (ícone de estação sobre o `IconButton` da lib) e `Terminal` (paleta + `TechPanel` da lib) dão o visual às telas menores (`RenameScreen`).
+- **`GateSounds`** monta os sons de interface a partir de eventos vanilla em camadas, com o pitch alterado (`UiSound` da lib).
 
-Classes de apoio:
+Na Intra Lib (ver o README dela):
 
-- **`DiveFx`** é o "mergulho no núcleo", dividido entre a tela e o HUD para a passagem entre os dois não ter corte. No último segundo da carga, a casca do núcleo se abre em pétalas e o zoom cresce de 1x até 60x. Depois vem o túnel (o servidor move o jogador enquanto isso) e, por fim, a saída.
-- **`RadialLayout`** guarda a geometria pura do tambor: qual entrada está em qual câmara, as páginas de 8, a rotação mais curta até a posição de disparo (12 h) e o hit test. Tem teste.
-- **`GuiDraw`** faz o desenho vetorial: anéis, setores, discos, gradientes iluminados e pixel art.
-- **`GlyphFactory`** gera um sigilo determinístico para cada estação a partir do id, igual em todos os clientes. Tem teste.
-- **`StationIcons`** tem os 12 ícones em pixel art 9×9. A ordem é salva por estação, então ícone novo só pode entrar no fim da lista.
-- `TechButton`, `IconButton` e `Terminal` dão o visual de painel grafite e cerâmica às telas menores (`RenameScreen`).
-- **`GateSounds`** monta os sons de interface a partir de eventos vanilla em camadas, com o pitch alterado.
+- `render`: `IntraShaders` (programas com fallback vanilla), `IntraRenderTypes` (`ORB`, `FIELD`, `EMISSIVE`, `RIFT`, `FRAGMENT`, `matterDissolve`), `ShaderQuads`, `LensRenderer` + `SceneCopy` + `LensSupport` (lente do espaço-tempo; desliga com Fabuloso ou shaderpack), `VoxelMesh`, `RibbonGeometry`.
+- `fx`: `CollapseField`, `DissolveRenderer` + `DissolveSource`/`DissolveState` (o AT de `shadowRadius` e das texturas de `RenderType` está na lib), `QuantumFx`, `TunnelFx`.
+- `particle`: `IntraParticles` (`intralib:spark`, `mote`, `shard`, `shock_ring`) e `IntraParticleSpawns`.
+- `gui`: `GuiDraw`, `RadialLayout`, `GlyphFactory`, `TechButton`, `IconButton`, `TechPanel`, `BitmapIcon`. `math`: `Ease`, `Colors`. `sound`: `UiSound`.
 
-### Shaders (`assets/nexusgate/shaders/core`)
+### Shaders (`Intra Lib`: `assets/intralib/shaders/core`)
 
 | Programa | Uso |
 |---|---|
-| `core_orb` | Esfera de plasma do núcleo (GUI e mundo). O raio precisa bater com `DiveFx`. |
+| `core_orb` | Esfera de plasma do núcleo (GUI e mundo). O raio precisa bater com `TunnelFx.ORB_R`. |
 | `energy_field` | Fitas, anéis e colunas de energia (aditivo). |
 | `wormhole` | O túnel do mergulho. |
 | `rift` | A fenda espacial que escurece o centro. |
-
-- **`ModShaders`** registra os programas. Se o driver recusar um deles, cada getter cai no shader vanilla `position_tex_color`, e o jogo não trava.
-- **`ModRenderTypes`** define os render types do mundo. Todos testam profundidade mas não escrevem nela. Os parâmetros de cada instância vão na cor do vértice.
-- **`ShaderQuads`** desenha quads imediatos com uniforms por chamada, para a GUI e o HUD.
-
+| `matter_dissolve` | Formato de entidade. Focos de instabilidade (Worley 3D no espaço do corpo) crescem até se encontrarem; borda emissiva, deslocamento óptico com separação de cores e fatias da silhueta tremendo. Sem ele, o corpo só some na metade da conversão. |
+| `spacetime_lens` | Lente convergente sobre a cópia do frame: cada pixel mostra o que está mais para fora (`rs = r^(1-k)`), em funil com torção, ondulações para dentro e aberração cromática. |
+| `quantum_fragment` | Faces dos fragmentos: formas que se alternam, franjas de interferência, borda ciano e magenta. |
 ## Configuração
 
 `NexusConfig` (servidor, `serverconfig/nexusgate-server.toml`):
@@ -130,7 +145,7 @@ Classes de apoio:
 ## Assets e ferramentas
 
 - Os modelos do bloco (`teleport_station_lower.json` e `teleport_station_upper.json`), as texturas e parte dos JSONs são **gerados** por scripts Python em `tools/`:
-  - `gen_textures.py` gera as texturas da carcaça, das partículas e do item;
+  - `gen_textures.py` gera as texturas da carcaça, das partículas e do item (as de partícula hoje vivem na Intra Lib, em `assets/intralib/textures/particle`: copie para lá se gerar de novo);
   - `gen_assets.py` gera os modelos, blockstates e JSONs;
   - `station_model.py` define a geometria da carcaça e é usado por `gen_assets.py`.
 - Edite os scripts e gere de novo, em vez de editar os JSONs e PNGs à mão.
@@ -143,7 +158,9 @@ Classes de apoio:
 
 - `core`: `ChargeRules`, `ChargeSession`, `CombatLock`, `CombatRules`, `RequestValidator`, `XpCost`, `SafeArrival`, `StationSorter`, `LocatorArrow` e `Permissions`;
 - `StationRecord`;
-- `RadialLayout` e `GlyphFactory`.
+- `RelocationTimeline`.
+
+Os testes de `CollapseField`, `RadialLayout`, `GlyphFactory`, `Ease`/`Colors` e da codificação da dissolução ficam na Intra Lib (`gradlew test` lá).
 
 Renderização, rede e eventos não têm teste automático. Use o checklist do README no jogo (`./gradlew runClient`).
 
@@ -156,8 +173,8 @@ Renderização, rede e eventos não têm teste automático. Use o checklist do R
 | O custo em XP | `core/XpCost` |
 | O que acontece ao clicar ou colocar a estação | `teleport/StationService` |
 | Onde o jogador chega | `core/SafeArrival` + `teleport/TeleportExecutor` |
-| O terminal radial | `client/gui/GateScreen` (+ `RadialLayout`, `GuiDraw`) |
-| A animação da máquina no mundo | `client/render/StationRenderer` (+ `DrumMesh`) |
-| A sequência de mergulho e túnel | `client/fx/DiveFx`, `HudFxLayer`, shader `wormhole` |
+| O terminal radial | `client/gui/GateScreen` (+ `RadialLayout`, `GuiDraw` da Intra Lib) |
+| A animação da máquina no mundo | `client/render/StationRenderer` (+ `VoxelMesh` da Intra Lib) |
+| A sequência de mergulho e túnel | `client/fx/DiveFx`, `HudFxLayer` (+ `TunnelFx` e shader `wormhole` da Intra Lib) |
 | A carcaça estática do bloco | `tools/station_model.py` → `python tools/gen_assets.py` |
 | Um ícone novo de estação | `client/gui/StationIcons` (só no fim) + `StationService.ICON_COUNT` |
